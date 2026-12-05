@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finance App | Research Data Control &amp; Recon Dashboard</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 20px; background-color: #f4f6f9; color: #1e293b; }
+        .container { max-width: 1320px; margin: auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+        h1 { margin-top: 0; font-size: 24px; }
+        .subtitle { color: #64748b; margin-bottom: 20px; font-size: 14px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 24px; }
+        .kpi-card { background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 6px; text-align: center; }
+        .kpi-card h3 { margin: 0; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; }
+        .kpi-card p { margin: 6px 0 0; font-size: 22px; font-weight: bold; }
+        .kpi-sub { display: block; margin-top: 4px; font-size: 11px; color: #94a3b8; }
+        .toolbar { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+        .filter-stack { display: flex; flex-direction: column; gap: 10px; }
+        .filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .filter-label { font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; min-width: 72px; }
+        .filter-btn, .metric-btn { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; }
+        .filter-btn:hover, .metric-btn:hover { background: #e2e8f0; }
+        .filter-btn.active { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+        .metric-btn.active { background: #1d4ed8; color: #ffffff; border-color: #1d4ed8; }
+        .download-btn { display: inline-block; background: #2563eb; color: white; padding: 9px 16px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: 600; }
+        .download-btn:hover { background: #1d4ed8; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+        th { background-color: #f8fafc; color: #475569; font-weight: 600; }
+        td.num, th.num { text-align: right; }
+        tr:hover { background-color: #f8fafc; }
+        .muted-label { color: #64748b; font-style: italic; }
+        .badge { padding: 3px 8px; border-radius: 4px; font-weight: 600; font-size: 12px; display: inline-block; }
+        .badge-pass { background: #d4edda; color: #155724; }
+        .badge-fail { background: #f8d7da; color: #721c24; }
+        .badge-window { background: #fff3cd; color: #856404; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Research Data Control &amp; Recon Dashboard</h1>
+        <div class="subtitle">
+            Golden Source Reconciliation: SEC EDGAR (10-Q / 10-K) vs. Yahoo Finance &bull; Window: 2025-01-01 to 2026-12-31 &bull; Tolerance: &plusmn;0.50% &bull; Last Sync: 2026-12-05 14:31 UTC
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <h3>Total Cases</h3>
+                <p id="kpi-total">105</p>
+                <span class="kpi-sub">All Reported Slots</span>
+            </div>
+            <div class="kpi-card">
+                <h3>Passed</h3>
+                <p id="kpi-passed" style="color: #16a34a;">78</p>
+                <span class="kpi-sub">Exact / &le;0.50% Var</span>
+            </div>
+            <div class="kpi-card">
+                <h3>Failed Breaks</h3>
+                <p id="kpi-failed" style="color: #dc2626;">0</p>
+                <span class="kpi-sub">Actionable Exceptions</span>
+            </div>
+            <div class="kpi-card">
+                <h3>Out of Window</h3>
+                <p id="kpi-window" style="color: #b45309;">27</p>
+                <span class="kpi-sub">Rolled Off Vendor 4Q</span>
+            </div>
+            <div class="kpi-card">
+                <h3>Pass Rate</h3>
+                <p id="kpi-rate">74.3%</p>
+                <span class="kpi-sub">Passed / Total Cases</span>
+            </div>
+        </div>
+
+        <div class="toolbar">
+            <div class="filter-stack">
+                <div class="filter-row" id="company-filters">
+                    <span class="filter-label">Company:</span>
+                    <button class="filter-btn active" data-ticker="ALL">All Companies</button>
+                <button class="filter-btn" data-ticker="NVDA">NVDA</button>
+                <button class="filter-btn" data-ticker="GOOGL">GOOGL</button>
+                <button class="filter-btn" data-ticker="AAPL">AAPL</button>
+                <button class="filter-btn" data-ticker="TXN">TXN</button>
+                <button class="filter-btn" data-ticker="QCOM">QCOM</button>
+
+                </div>
+                <div class="filter-row" id="metric-filters">
+                    <span class="filter-label">Metric:</span>
+                    <button class="metric-btn active" data-metric="ALL">All Metrics</button>
+                <button class="metric-btn" data-metric="revenue">Revenue</button>
+                <button class="metric-btn" data-metric="net_income">Net Income</button>
+                <button class="metric-btn" data-metric="total_assets">Total Assets</button>
+
+                </div>
+            </div>
+            <a href="daily_exceptions.xlsx" class="download-btn" download>Download Daily Exception Report (.xlsx)</a>
+        </div>
+
+        <h2>Reconciliation Detail Matrix (Newest &rarr; Oldest)</h2>
+        <table id="recon-table">
+            <thead>
+                <tr>
+                    <th>Ticker</th>
+                    <th>Metric</th>
+                    <th>Period End Date</th>
+                    <th>Report Type</th>
+                    <th>SEC Form</th>
+                    <th class="num">SEC EDGAR (Golden)</th>
+                    <th class="num">yfinance (Vendor)</th>
+                    <th class="num">Variance</th>
+                    <th>Audit Note</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+        <tr data-ticker="GOOGL" data-metric="net_income" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>net_income</td>
+            <td>2026-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$26,468,000,000</td>
+            <td class="num">$26,468,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="revenue" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>revenue</td>
+            <td>2026-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$127,577,000,000</td>
+            <td class="num">$127,577,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="total_assets" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>total_assets</td>
+            <td>2026-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$1,003,312,000,000</td>
+            <td class="num">$1,003,312,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="net_income" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>net_income</td>
+            <td>2026-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$2,425,000,000</td>
+            <td class="num">$2,425,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="revenue" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>revenue</td>
+            <td>2026-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$6,055,000,000</td>
+            <td class="num">$6,055,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="total_assets" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>total_assets</td>
+            <td>2026-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$36,839,000,000</td>
+            <td class="num">$36,839,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="net_income" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>net_income</td>
+            <td>2026-09-27</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$13,628,000,000</td>
+            <td class="num">$13,628,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="revenue" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>revenue</td>
+            <td>2026-09-27</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$43,120,000,000</td>
+            <td class="num">$43,120,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="total_assets" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>total_assets</td>
+            <td>2026-09-27</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$60,829,000,000</td>
+            <td class="num">$60,829,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="net_income" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>net_income</td>
+            <td>2026-09-26</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$132,175,000,000</td>
+            <td class="num">$132,175,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="revenue" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>revenue</td>
+            <td>2026-09-26</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$478,834,000,000</td>
+            <td class="num">$478,834,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="total_assets" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>total_assets</td>
+            <td>2026-09-26</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$404,548,000,000</td>
+            <td class="num">$404,548,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="net_income" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>net_income</td>
+            <td>2026-07-26</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$59,688,000,000</td>
+            <td class="num">$59,688,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="revenue" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>revenue</td>
+            <td>2026-07-26</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$96,221,000,000</td>
+            <td class="num">$96,221,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="total_assets" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>total_assets</td>
+            <td>2026-07-26</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$320,272,000,000</td>
+            <td class="num">$320,272,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="net_income" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>net_income</td>
+            <td>2026-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$112,193,000,000</td>
+            <td class="num">$112,193,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="revenue" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>revenue</td>
+            <td>2026-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$119,796,000,000</td>
+            <td class="num">$119,796,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="total_assets" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>total_assets</td>
+            <td>2026-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$921,983,000,000</td>
+            <td class="num">$921,983,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="net_income" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>net_income</td>
+            <td>2026-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$1,980,000,000</td>
+            <td class="num">$1,980,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="revenue" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>revenue</td>
+            <td>2026-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$5,463,000,000</td>
+            <td class="num">$5,463,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="total_assets" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>total_assets</td>
+            <td>2026-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$35,882,000,000</td>
+            <td class="num">$35,882,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="net_income" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>net_income</td>
+            <td>2026-06-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$2,002,000,000</td>
+            <td class="num">$2,002,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="revenue" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>revenue</td>
+            <td>2026-06-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$9,947,000,000</td>
+            <td class="num">$9,947,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="total_assets" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>total_assets</td>
+            <td>2026-06-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$57,367,000,000</td>
+            <td class="num">$57,367,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="net_income" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>net_income</td>
+            <td>2026-06-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$29,789,000,000</td>
+            <td class="num">$29,789,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="revenue" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>revenue</td>
+            <td>2026-06-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$109,417,000,000</td>
+            <td class="num">$109,417,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="total_assets" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>total_assets</td>
+            <td>2026-06-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$383,266,000,000</td>
+            <td class="num">$383,266,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="net_income" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>net_income</td>
+            <td>2026-04-26</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$58,321,000,000</td>
+            <td class="num">$58,321,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="revenue" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>revenue</td>
+            <td>2026-04-26</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$81,615,000,000</td>
+            <td class="num">$81,615,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="total_assets" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>total_assets</td>
+            <td>2026-04-26</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$259,474,000,000</td>
+            <td class="num">$259,474,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="net_income" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>net_income</td>
+            <td>2026-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$62,578,000,000</td>
+            <td class="num">$62,578,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="revenue" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>revenue</td>
+            <td>2026-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$109,896,000,000</td>
+            <td class="num">$109,896,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="total_assets" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>total_assets</td>
+            <td>2026-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$703,919,000,000</td>
+            <td class="num">$703,919,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="net_income" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>net_income</td>
+            <td>2026-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$1,545,000,000</td>
+            <td class="num">$1,545,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="revenue" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>revenue</td>
+            <td>2026-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$4,825,000,000</td>
+            <td class="num">$4,825,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="total_assets" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>total_assets</td>
+            <td>2026-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$34,393,000,000</td>
+            <td class="num">$34,393,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="net_income" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>net_income</td>
+            <td>2026-03-29</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$7,370,000,000</td>
+            <td class="num">$7,370,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="revenue" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>revenue</td>
+            <td>2026-03-29</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$10,599,000,000</td>
+            <td class="num">$10,599,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="total_assets" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>total_assets</td>
+            <td>2026-03-29</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$57,136,000,000</td>
+            <td class="num">$57,136,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="net_income" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>net_income</td>
+            <td>2026-03-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$29,578,000,000</td>
+            <td class="num">$29,578,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="revenue" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>revenue</td>
+            <td>2026-03-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$111,184,000,000</td>
+            <td class="num">$111,184,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="total_assets" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>total_assets</td>
+            <td>2026-03-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$371,082,000,000</td>
+            <td class="num">$371,082,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="net_income" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>net_income</td>
+            <td>2026-01-25</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$120,067,000,000</td>
+            <td class="num">$120,067,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="revenue" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>revenue</td>
+            <td>2026-01-25</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$215,938,000,000</td>
+            <td class="num">$215,938,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="total_assets" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>total_assets</td>
+            <td>2026-01-25</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$206,803,000,000</td>
+            <td class="num">$206,803,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="net_income" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>net_income</td>
+            <td>2025-12-31</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$132,170,000,000</td>
+            <td class="num">$132,170,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="revenue" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>revenue</td>
+            <td>2025-12-31</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$402,836,000,000</td>
+            <td class="num">$402,836,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="total_assets" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>total_assets</td>
+            <td>2025-12-31</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$595,281,000,000</td>
+            <td class="num">$595,281,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="net_income" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>net_income</td>
+            <td>2025-12-31</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$5,001,000,000</td>
+            <td class="num">$5,001,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="revenue" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>revenue</td>
+            <td>2025-12-31</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$17,682,000,000</td>
+            <td class="num">$17,682,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="total_assets" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>total_assets</td>
+            <td>2025-12-31</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$34,585,000,000</td>
+            <td class="num">$34,585,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="net_income" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>net_income</td>
+            <td>2025-12-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$3,004,000,000</td>
+            <td class="num">$3,004,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="revenue" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>revenue</td>
+            <td>2025-12-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$12,252,000,000</td>
+            <td class="num">$12,252,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="total_assets" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>total_assets</td>
+            <td>2025-12-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$53,034,000,000</td>
+            <td class="num">$53,034,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="net_income" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>net_income</td>
+            <td>2025-12-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$42,097,000,000</td>
+            <td class="num">$42,097,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="revenue" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>revenue</td>
+            <td>2025-12-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$143,756,000,000</td>
+            <td class="num">$143,756,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="total_assets" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>total_assets</td>
+            <td>2025-12-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$379,297,000,000</td>
+            <td class="num">$379,297,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="net_income" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>net_income</td>
+            <td>2025-10-26</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$31,910,000,000</td>
+            <td class="num">$31,910,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="revenue" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>revenue</td>
+            <td>2025-10-26</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$57,006,000,000</td>
+            <td class="num">$57,006,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="total_assets" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>total_assets</td>
+            <td>2025-10-26</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$161,148,000,000</td>
+            <td class="num">$161,148,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="net_income" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>net_income</td>
+            <td>2025-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$34,979,000,000</td>
+            <td class="num">$34,979,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="revenue" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>revenue</td>
+            <td>2025-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$102,346,000,000</td>
+            <td class="num">$102,346,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="total_assets" data-status="PASS">
+            <td><strong>GOOGL</strong></td>
+            <td>total_assets</td>
+            <td>2025-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$536,469,000,000</td>
+            <td class="num">$536,469,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="net_income" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>net_income</td>
+            <td>2025-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$1,364,000,000</td>
+            <td class="num">$1,364,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="revenue" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>revenue</td>
+            <td>2025-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$4,742,000,000</td>
+            <td class="num">$4,742,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="total_assets" data-status="PASS">
+            <td><strong>TXN</strong></td>
+            <td>total_assets</td>
+            <td>2025-09-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$35,004,000,000</td>
+            <td class="num">$35,004,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="net_income" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>net_income</td>
+            <td>2025-09-28</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$5,541,000,000</td>
+            <td class="num">$5,541,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="revenue" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>revenue</td>
+            <td>2025-09-28</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$44,284,000,000</td>
+            <td class="num">$44,284,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="total_assets" data-status="PASS">
+            <td><strong>QCOM</strong></td>
+            <td>total_assets</td>
+            <td>2025-09-28</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$50,143,000,000</td>
+            <td class="num">$50,143,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="net_income" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>net_income</td>
+            <td>2025-09-27</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$112,010,000,000</td>
+            <td class="num">$112,010,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="revenue" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>revenue</td>
+            <td>2025-09-27</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$416,161,000,000</td>
+            <td class="num">$416,161,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="total_assets" data-status="PASS">
+            <td><strong>AAPL</strong></td>
+            <td>total_assets</td>
+            <td>2025-09-27</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$359,241,000,000</td>
+            <td class="num">$359,241,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="net_income" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>net_income</td>
+            <td>2025-07-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$26,422,000,000</td>
+            <td class="num">$26,422,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="revenue" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>revenue</td>
+            <td>2025-07-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$46,743,000,000</td>
+            <td class="num">$46,743,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="total_assets" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>total_assets</td>
+            <td>2025-07-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$140,740,000,000</td>
+            <td class="num">$140,740,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="net_income" data-status="OUT_OF_WINDOW">
+            <td><strong>GOOGL</strong></td>
+            <td>net_income</td>
+            <td>2025-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$28,196,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="revenue" data-status="OUT_OF_WINDOW">
+            <td><strong>GOOGL</strong></td>
+            <td>revenue</td>
+            <td>2025-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$96,428,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="total_assets" data-status="OUT_OF_WINDOW">
+            <td><strong>GOOGL</strong></td>
+            <td>total_assets</td>
+            <td>2025-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$502,053,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="net_income" data-status="OUT_OF_WINDOW">
+            <td><strong>TXN</strong></td>
+            <td>net_income</td>
+            <td>2025-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$1,295,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="revenue" data-status="OUT_OF_WINDOW">
+            <td><strong>TXN</strong></td>
+            <td>revenue</td>
+            <td>2025-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$4,448,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="total_assets" data-status="OUT_OF_WINDOW">
+            <td><strong>TXN</strong></td>
+            <td>total_assets</td>
+            <td>2025-06-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$34,933,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="net_income" data-status="OUT_OF_WINDOW">
+            <td><strong>QCOM</strong></td>
+            <td>net_income</td>
+            <td>2025-06-29</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$2,666,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="revenue" data-status="OUT_OF_WINDOW">
+            <td><strong>QCOM</strong></td>
+            <td>revenue</td>
+            <td>2025-06-29</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$10,365,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="total_assets" data-status="OUT_OF_WINDOW">
+            <td><strong>QCOM</strong></td>
+            <td>total_assets</td>
+            <td>2025-06-29</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$54,862,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="net_income" data-status="OUT_OF_WINDOW">
+            <td><strong>AAPL</strong></td>
+            <td>net_income</td>
+            <td>2025-06-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$23,434,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="revenue" data-status="OUT_OF_WINDOW">
+            <td><strong>AAPL</strong></td>
+            <td>revenue</td>
+            <td>2025-06-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$94,036,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="total_assets" data-status="OUT_OF_WINDOW">
+            <td><strong>AAPL</strong></td>
+            <td>total_assets</td>
+            <td>2025-06-28</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$331,495,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="net_income" data-status="OUT_OF_WINDOW">
+            <td><strong>NVDA</strong></td>
+            <td>net_income</td>
+            <td>2025-04-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$18,775,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="revenue" data-status="OUT_OF_WINDOW">
+            <td><strong>NVDA</strong></td>
+            <td>revenue</td>
+            <td>2025-04-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$44,062,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="total_assets" data-status="OUT_OF_WINDOW">
+            <td><strong>NVDA</strong></td>
+            <td>total_assets</td>
+            <td>2025-04-27</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$125,254,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="net_income" data-status="OUT_OF_WINDOW">
+            <td><strong>GOOGL</strong></td>
+            <td>net_income</td>
+            <td>2025-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$34,540,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="revenue" data-status="OUT_OF_WINDOW">
+            <td><strong>GOOGL</strong></td>
+            <td>revenue</td>
+            <td>2025-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$90,234,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="GOOGL" data-metric="total_assets" data-status="OUT_OF_WINDOW">
+            <td><strong>GOOGL</strong></td>
+            <td>total_assets</td>
+            <td>2025-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$475,374,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="net_income" data-status="OUT_OF_WINDOW">
+            <td><strong>TXN</strong></td>
+            <td>net_income</td>
+            <td>2025-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$1,179,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="revenue" data-status="OUT_OF_WINDOW">
+            <td><strong>TXN</strong></td>
+            <td>revenue</td>
+            <td>2025-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$4,069,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="TXN" data-metric="total_assets" data-status="OUT_OF_WINDOW">
+            <td><strong>TXN</strong></td>
+            <td>total_assets</td>
+            <td>2025-03-31</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$33,757,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="net_income" data-status="OUT_OF_WINDOW">
+            <td><strong>QCOM</strong></td>
+            <td>net_income</td>
+            <td>2025-03-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$2,812,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="revenue" data-status="OUT_OF_WINDOW">
+            <td><strong>QCOM</strong></td>
+            <td>revenue</td>
+            <td>2025-03-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$10,979,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="QCOM" data-metric="total_assets" data-status="OUT_OF_WINDOW">
+            <td><strong>QCOM</strong></td>
+            <td>total_assets</td>
+            <td>2025-03-30</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$55,372,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="net_income" data-status="OUT_OF_WINDOW">
+            <td><strong>AAPL</strong></td>
+            <td>net_income</td>
+            <td>2025-03-29</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$24,780,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="revenue" data-status="OUT_OF_WINDOW">
+            <td><strong>AAPL</strong></td>
+            <td>revenue</td>
+            <td>2025-03-29</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$95,359,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="AAPL" data-metric="total_assets" data-status="OUT_OF_WINDOW">
+            <td><strong>AAPL</strong></td>
+            <td>total_assets</td>
+            <td>2025-03-29</td>
+            <td>Quarterly Report</td>
+            <td>10-Q</td>
+            <td class="num">$331,233,000,000</td>
+            <td class="num"><span class="muted-label">Out of Window</span></td>
+            <td class="num">N/A</td>
+            <td>VENDOR_WINDOW_ROLLED_OFF</td>
+            <td><span class="badge badge-window">Out of Window</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="net_income" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>net_income</td>
+            <td>2025-01-26</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$72,880,000,000</td>
+            <td class="num">$72,880,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="revenue" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>revenue</td>
+            <td>2025-01-26</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$130,497,000,000</td>
+            <td class="num">$130,497,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+        <tr data-ticker="NVDA" data-metric="total_assets" data-status="PASS">
+            <td><strong>NVDA</strong></td>
+            <td>total_assets</td>
+            <td>2025-01-26</td>
+            <td>Annual Report</td>
+            <td>10-K</td>
+            <td class="num">$111,601,000,000</td>
+            <td class="num">$111,601,000,000</td>
+            <td class="num">0.00%</td>
+            <td>MATCH</td>
+            <td><span class="badge badge-pass">PASS</span></td>
+        </tr>
+        
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        let activeTicker = 'ALL';
+        let activeMetric = 'ALL';
+
+        const companyButtons = document.querySelectorAll('.filter-btn');
+        const metricButtons = document.querySelectorAll('.metric-btn');
+        const tableRows = document.querySelectorAll('#recon-table tbody tr');
+
+        function applyFilters() {
+            let totalCases = 0;
+            let passed = 0;
+            let failed = 0;
+            let outOfWindow = 0;
+
+            tableRows.forEach(row => {
+                const rowTicker = row.getAttribute('data-ticker');
+                const rowMetric = row.getAttribute('data-metric');
+                const rowStatus = row.getAttribute('data-status');
+
+                const matchesTicker = (activeTicker === 'ALL' || rowTicker === activeTicker);
+                const matchesMetric = (activeMetric === 'ALL' || rowMetric === activeMetric);
+                const isVisible = matchesTicker && matchesMetric;
+
+                row.style.display = isVisible ? '' : 'none';
+
+                if (isVisible) {
+                    totalCases++;
+                    if (rowStatus === 'PASS') passed++;
+                    else if (rowStatus === 'FAIL') failed++;
+                    else if (rowStatus === 'OUT_OF_WINDOW') outOfWindow++;
+                }
+            });
+
+            const passRate = totalCases > 0 ? ((passed / totalCases) * 100).toFixed(1) + '%' : 'N/A';
+
+            document.getElementById('kpi-total').textContent = totalCases;
+            document.getElementById('kpi-passed').textContent = passed;
+            document.getElementById('kpi-failed').textContent = failed;
+            document.getElementById('kpi-window').textContent = outOfWindow;
+            document.getElementById('kpi-rate').textContent = passRate;
+        }
+
+        companyButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                companyButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                activeTicker = btn.getAttribute('data-ticker');
+                applyFilters();
+            });
+        });
+
+        metricButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                metricButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                activeMetric = btn.getAttribute('data-metric');
+                applyFilters();
+            });
+        });
+    </script>
+</body>
+</html>

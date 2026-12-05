@@ -1,0 +1,8 @@
+# Local virtual environment & Python caches
+.venv/
+__pycache__/
+*.pyc
+
+# Local secrets & SQLite database (rebuilt fresh on every run)
+.env
+data/finance_app.db
